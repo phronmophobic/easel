@@ -6,16 +6,12 @@
             [clj-manifold3d.core :as mf]
             [clojure.core.matrix :as mat]
             [com.phronemophobic.clj-webgpu.d3.matrix-util :as mutil]
-            [membrane.component :refer [defeffect]]
             [membrane.ui :as ui]
             [membrane.component :refer [defui
                                         defeffect]]
-            [tech.v3.datatype.ffi :as dt-ffi]
             [tech.v3.datatype :as dtype]
-            [com.phronemophobic.easel :as easel]
             [com.phronemophobic.easel.model :as easel.model]
-            [com.phronemophobic.membrandt :as ant]
-            [com.phronemophobic.membrandt.icon.ui :as icon.ui])
+            [com.phronemophobic.membrandt :as ant])
   (:import java.util.concurrent.Executors
            java.util.concurrent.ExecutorService))
 
