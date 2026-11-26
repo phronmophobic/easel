@@ -40,8 +40,12 @@
     [pm])
 
   clojure.lang.IHashEq
-  (hasheq [_] (System/identityHashCode pm))
-  (hashCode [_] (System/identityHashCode pm))
+  (hasheq [_] (.hasheq ^clojure.lang.IHashEq 
+                        [(System/identityHashCode pm)
+                        (:id pm)]))
+  (hashCode [_] (.hasheq ^clojure.lang.IHashEq 
+                          [(System/identityHashCode pm)
+                          (:id pm)]))
   (equals [this that]
     (if (instance? WrapPixmap that)
       (identical? pm (deref that))
@@ -123,8 +127,7 @@
                          [draw
                           (::grid-draw ctx3d)]})
         pm (if pm
-             (do (d3/ctx->pixmap ctx3d @pm)
-                 pm)
+             (->WrapPixmap (d3/ctx->pixmap ctx3d @pm))
              (->WrapPixmap (d3/ctx->pixmap ctx3d nil)))]
     {:pm pm
      :old-pm nil
