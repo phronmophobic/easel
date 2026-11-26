@@ -109,22 +109,29 @@
      :shader {:resource "../clj-webgpu/shaders/grid.wgsl"}}))
 
 ;; should only be run inside executor3d
-(defn ^:private calc-pm [{:keys [pm ctx3d mesh mesh-id camera size] :as m}]
+(defn ^:private calc-pm [{:keys [pm ctx3d mesh mesh-id camera size show-wireframe?] :as m}]
   (let [[width height] size
         ctx3d (or ctx3d
                   (-> (d3/init! {:width (long width) :height (long height)})
                       (assoc ::grid-draw (grid-draw))))
-        draw (when mesh
-               {:id mesh-id
-                :type :mesh
-                :mesh mesh})
+        pbr (when mesh
+              {:id mesh-id
+               :type :mesh
+               :mesh mesh})
+        wireframe (when (and mesh
+                             show-wireframe?)
+                    {:id [mesh-id :wireframe]
+                     :type :wireframe
+                     :thickness 1
+                     :mesh mesh})
         
         
         ctx3d (d3/draw! ctx3d
                         {:camera camera
                          :projection {:type :projection/perspective}
                          :draw
-                         [draw
+                         [pbr
+                          wireframe
                           (::grid-draw ctx3d)]})
         pm (if pm
              (->WrapPixmap (d3/ctx->pixmap ctx3d @pm))
@@ -169,6 +176,13 @@
                              :tilt (/ Math/PI -4)})]
      (dispatch! :set $camera camera)
      (dispatch! ::redraw {:$ref $ref}))))
+
+(defeffect ::toggle-wireframe [{:keys [$ref]}]
+  (enqueue
+   (dispatch! :update $ref
+              (fn [m]
+                (update m :show-wireframe? not)))
+   (dispatch! ::redraw {:$ref $ref})))
 
 (defeffect ::update-mesh [{:keys [$ref mesh]}]
   (let [{:keys [minx miny minz
@@ -326,12 +340,17 @@
    
     (or pm
        old-pm))
-   (ant/button {:text "reset camera"
-                :on-click
-                (fn []
-                  [[::reset-camera {:$camera $camera
-                                    :$ref $ref
-                                    :mesh mesh}]])})])
+   (ui/horizontal-layout
+    (ant/button {:text "reset camera"
+                 :on-click
+                 (fn []
+                   [[::reset-camera {:$camera $camera
+                                     :$ref $ref
+                                     :mesh mesh}]])})
+    (ant/button {:text "toggle wireframe"
+                 :on-click
+                 (fn []
+                   [[::toggle-wireframe {:$ref $ref}]])}))])
 
 
 
