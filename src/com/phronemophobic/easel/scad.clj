@@ -184,28 +184,35 @@
                 (update m :show-wireframe? not)))
    (dispatch! ::redraw {:$ref $ref})))
 
-(defeffect ::update-mesh [{:keys [$ref mesh]}]
-  (let [{:keys [minx miny minz
-                maxx maxy maxz]
-         :as exs}
-        (d3/extents2 mesh)
-        
-        radius (* 3
-                  (max
-                   (- maxx minx)
-                   (- maxy miny)
-                   (- maxz minz)))
-        target [(+ minx (/ (- maxx minx) 2))
-                (+ miny (/ (- maxy miny) 2))
-                (+ minz (/ (- maxz minz) 2))]
-        camera (orbit/make {:radius radius
-                            :target target
-                            :tilt (/ Math/PI -4)})]
+(defeffect ::update-mesh [{:keys [$ref mesh center-camera?]}]
+  (let [;; calculating the extents necessary
+        ;; to recenter the camera is slow
+        ;; only do it when necessary.
+        camera 
+        (when center-camera?
+          (let [{:keys [minx miny minz
+                        maxx maxy maxz]
+                 :as exs}
+                (d3/extents2 mesh)
+                
+                radius (* 3
+                          (max
+                           (- maxx minx)
+                           (- maxy miny)
+                           (- maxz minz)))
+                target [(+ minx (/ (- maxx minx) 2))
+                        (+ miny (/ (- maxy miny) 2))
+                        (+ minz (/ (- maxz minz) 2))]]
+            (orbit/make {:radius radius
+                         :target target
+                         :tilt (/ Math/PI -4)})))]
     (dispatch! :update $ref
                      (fn [applet]
                        (-> applet
-                           (assoc :camera camera
-                                  :mesh mesh)
+                           (assoc :mesh mesh)
+                           (cond-> 
+                             center-camera?
+                             (assoc :camera camera))
                            (update :mesh-id inc))))
     
     (dispatch! ::redraw {:$ref $ref})
@@ -397,28 +404,32 @@
       (async/put! (:resize-chan this) size)
       this)))
 
-(defn show-model-viewer [model]
-  
-  (let [mesh (if (instance? manifold3d.Manifold model)
-               (mf/get-mesh model)
-               model)]
-    ((requiring-resolve 'com.phronemophobic.easel/add-applet)
-     {:id ::id
-      :update-applet
-      (fn [applet]
-        (let [{:keys [$ref dispatch!]} applet]
-          (assoc applet
-                 ::easel.model/queue
-                 [(fn []
-                    (enqueue
-                     (dispatch! ::update-mesh {:$ref $ref
-                                               :mesh mesh})))])))
-      :make-applet
-      #(->ModelViewerApplet % 1 mesh)}))
-  nil)
+(defn show-model-viewer 
+  ([model]
+   (show-model-viewer model nil))
+  ([model {:keys [center-camera?] :as opts}]
+   
+   (let [mesh (if (instance? manifold3d.Manifold model)
+                (mf/get-mesh model)
+                model)]
+     ((requiring-resolve 'com.phronemophobic.easel/add-applet)
+      {:id ::id
+       :update-applet
+       (fn [applet]
+         (let [{:keys [$ref dispatch!]} applet]
+           (assoc applet
+                  ::easel.model/queue
+                  [(fn []
+                     (enqueue
+                      (dispatch! ::update-mesh {:$ref $ref
+                                                :center-camera? center-camera?
+                                                :mesh mesh})))])))
+       :make-applet
+       #(->ModelViewerApplet % 1 mesh)}))
+   nil))
 
-(defeffect ::show-model-viewer [{:keys [model]}]
-  (show-model-viewer model))
+(defeffect ::show-model-viewer [{:keys [model opts]}]
+  (show-model-viewer model opts))
 
 
 (comment
@@ -426,7 +437,8 @@
    (mf/scale (mf/union
               (mf/cube 1 2 3  )
               (mf/sphere 1 100))
-             [10 10 10]))
+             [10 10 10])
+   {:center-camera? true})
   
   (show-model-viewer
    (-> (mf/slice 
@@ -435,18 +447,23 @@
          (mf/cube [5 6 7  ])))
        (clj-manifold3d.impl/to-polygons)
        (mf/translate [10 0])
-       (mf/revolve 100 180)))
+       (mf/revolve 100 180))
+   {:center-camera? true})
   
   
   (show-model-viewer
-   (mf/import-mesh "models/PolyGear.stl"))
+   (mf/import-mesh "models/PolyGear.stl")
+   {:center-camera? true})
   
   (show-model-viewer
-   (mf/import-mesh "models/EiffelTower_fixed.stl"))
+   (mf/import-mesh "models/EiffelTower_fixed.stl")
+   {:center-camera? true}
+   )
   
   (show-model-viewer
    (mf/import-mesh 
-    "models/Cummins_5.9.stl"))
+    "models/Cummins_5.9.stl")
+   {:center-camera? true})
   
   (show-model-viewer
    (mf/union
@@ -457,7 +474,8 @@
      [340 -200 0])
     (mf/manifold
      (mf/import-mesh 
-      "models/david bust sliced - main part.stl"))))
+      "models/david bust sliced - main part.stl")))
+   {:center-camera? true})
   
   
   (show-model-viewer
@@ -467,21 +485,24 @@
       (mf/rotate cyl
                  [0 90 0])
       (mf/rotate cyl
-                 [90 0 0]))))
+                 [90 0 0])))
+   {:center-camera? true})
   
   (show-model-viewer
    (-> (let [c (mf/difference (mf/square 10 10 true) (mf/square 8 8 true))]
          (mf/loft [c (mf/scale c [1.5 1.5]) c]
                   [(mf/frame 1)
                    (mf/translate (mf/frame) [0 0 15])
-                   (mf/translate (mf/frame) [0 0 30])]))))
+                   (mf/translate (mf/frame) [0 0 30])])))
+   {:center-camera? true})
   
   (show-model-viewer
    (-> (mf/text "/System/Library/Fonts/Supplemental/Zapfino.ttf"
                 "Clojure! " 10 20 :non-zero
                 )
        (mf/scale-to-height 10)
-       (mf/extrude 1)))
+       (mf/extrude 1))
+   {:center-camera? true})
   
   
   (defn sinewave-heatmap
@@ -512,7 +533,8 @@
    (mf/rotate
     (-> (sinewave-heatmap 10 0.05 50 5 0)
         (mf/surface 1.0))
-    [180 90 -90]))
+    [180 90 -90])
+   {:center-camera? true})
   
   
   (show-model-viewer
@@ -528,7 +550,8 @@
                 :cross-section (mf/circle 10))))
      {:cross-section (mf/square 20 20 true)
       :frame (mf/frame 1)}
-     (range 10))))
+     (range 10)))
+   {:center-camera? true})
   
   ,)
 
