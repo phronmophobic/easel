@@ -9,6 +9,7 @@
    [com.phronemophobic.clobber.modes.clojure.ui :as cui]
    [com.phronemophobic.clobber.editor :as clobber.editor]
    [com.phronemophobic.clobber.modes.text :as clobber.text]
+   [com.phronemophobic.clobber.modes.text :as text-mode]
    [com.phronemophobic.clobber.modes.text.ui :as text.ui]
    [com.phronemophobic.clobber.util.ui :as clobber.util.ui]
    [com.phronemophobic.env :as env]
@@ -303,19 +304,37 @@
      (+ other-highlight-offset num-newlines)]))
 
 
+(defn ^:private file-ext [^File f]
+  (let [fname (.getName f)
+        idx (.lastIndexOf fname ".")]
+    (when (not= -1 idx)
+      (subs fname idx))))
+
+(defn ^:private make-highlight-editor [fname source]
+  (let [f (io/file fname)
+        editor-mode (clobber.editor/guess-mode {:file f})
+        
+        editor (if (= :text editor-mode)
+                 (if-let [lang-kw (when f
+                                    (text.ui/suffix->language-kw (file-ext f)))]
+                   (-> (text.ui/make-editor)
+                       (text.ui/set-language lang-kw)
+                       (text-mode/editor-set-string source))
+                   (text.ui/make-editor {:source source}))
+                 ;; else
+                 (clobber.editor/make-editor {:source source
+                                              :mode editor-mode}))
+        
+        editor (assoc editor ::mode editor-mode)]
+    editor))
 
 (defn highlight-file2 [fname]
   (let [deltas (unstaged-deltas2 fname)
         source-str (index-contents fname)
         target-str (file-contents fname)
-        editor-mode (clobber.editor/guess-mode {:file (io/file fname)})
         
-        source-editor (-> (clobber.editor/make-editor {:source source-str
-                                                       :mode editor-mode})
-                          (assoc ::mode editor-mode))
-        target-editor (-> (clobber.editor/make-editor {:source target-str
-                                                       :mode editor-mode})
-                          (assoc ::mode editor-mode))
+        source-editor (make-highlight-editor fname source-str)
+        target-editor (make-highlight-editor fname target-str)
         
         delete-color [1 0 0 0.2]
         insert-color [0 1 0 0.2]
@@ -1107,20 +1126,16 @@
   ,)
 
 
-(defn unified-diff-data [source target mode]
+(defn unified-diff-data [source target fname]
   (let [source-lines (split-lines source)
         target-lines (split-lines target)
         deltas (-> (DiffUtils/diff source-lines target-lines)
                    Patch/.getDeltas)
         
-        source-editor (-> (clobber.editor/make-editor {:source source
-                                                       :mode mode})
-                          (assoc ::mode mode))
-        target-editor (-> (clobber.editor/make-editor {:source target
-                                                       :mode mode})
-                          (assoc ::mode mode))
+        source-editor (make-highlight-editor fname source)
 
-        
+        target-editor (make-highlight-editor fname target)
+        mode (::mode source-editor)
 
         context-size 3]
     (loop [deltas (seq deltas)
@@ -1270,8 +1285,8 @@
     [para
      highlights]))
 
-(defn unified-diff [source target mode]
-  (->> (unified-diff-data source target mode)
+(defn unified-diff [source target fname]
+  (->> (unified-diff-data source target fname)
        (map overlay-highlights)
        
        (interpose (ui/filled-rectangle [0 0 0]
@@ -1282,7 +1297,7 @@
 (comment
   (unified-diff (index-contents "deps.edn")
                 (file-contents "deps.edn")
-                nil)
+                "foo.clj")
   
   ,)
 
@@ -1295,7 +1310,7 @@
              (constantly
               (unified-diff (index-contents fname)
                             (file-contents fname)
-                            (clobber.editor/guess-mode {:file fname})))
+                            fname))
              {})
     
     (and source target)
@@ -1309,7 +1324,7 @@
                  (constantly
                   (unified-diff source
                                 target
-                                (get m :mode :text)))
+                                fname))
                  {}))
     
     
