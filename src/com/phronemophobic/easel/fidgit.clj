@@ -1305,27 +1305,27 @@
 (defeffect ::show-unified-diff
  [{:keys [fname source target] :as m}]
   (cond
-    fname
-    (dispatch! :com.phronemophobic.easel/add-component-as-applet
-             (constantly
-              (unified-diff (index-contents fname)
-                            (file-contents fname)
-                            fname))
-             {})
-    
     (and source target)
     (do
       (when (not (and (string? source)
                       (string? target)))
         (throw (ex-info "Source and target must be strings"
                         m)))
-     
+      
       (dispatch! :com.phronemophobic.easel/add-component-as-applet
                  (constantly
                   (unified-diff source
                                 target
                                 fname))
                  {}))
+    
+    fname
+    (dispatch! :com.phronemophobic.easel/add-component-as-applet
+               (constantly
+                (unified-diff (index-contents fname)
+                              (file-contents fname)
+                              fname))
+               {})
     
     
     :else
