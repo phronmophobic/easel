@@ -518,6 +518,7 @@
           (dispatch! :set $scroll-offset [0 (- miny (quot ch 2))])))))
 
 (defeffect ::stage [{:keys [highlight-index
+                            $deletes
                             $staged]
                      {:keys [deltas]} :diff-state
                      :as this}]
@@ -536,12 +537,16 @@
                                 x y
                                 (ui/rectangle highlight-pad height)))))
                      highlights)]
+      (dispatch! :update $deletes
+                 (fn [deletes]
+                   (dissoc deletes (:delta delta))))
       (dispatch! :update $staged
                  (fn [staged]
                    (assoc staged
                           (:delta delta) {:view view}))))))
 
 (defeffect ::delete [{:keys [highlight-index
+                             $staged
                              $deletes]
                       {:keys [deltas]} :diff-state
                       :as this}]
@@ -559,20 +564,23 @@
                                x y
                                (ui/rectangle highlight-pad height)))))
                      highlights)]
+      (dispatch! :update $staged dissoc delta)
       (dispatch! :update $deletes
                  (fn [deletes]
                    (assoc deletes
                           (:delta delta) {:view view}))))))
 
 (defeffect ::unstage [{:keys [highlight-index
-                            $staged]
+                              $staged
+                              $deletes]
                      {:keys [deltas]} :diff-state
                      :as this}]
   (when (and (>= highlight-index 0)
              (< highlight-index (count deltas)))
     
     (let [{:keys [delta]} (nth deltas highlight-index)]
-      (dispatch! :update $staged dissoc delta))))
+      (dispatch! :update $staged dissoc delta)
+      (dispatch! :update $deletes dissoc delta))))
 
 
 (defn put-content-in-index!
