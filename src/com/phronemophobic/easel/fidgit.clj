@@ -1337,7 +1337,7 @@
              (constantly
               (unified-diff (head-contents fname)
                             (index-contents fname)
-                            (clobber.editor/guess-mode {:file fname})))
+                            fname))
              {}))
 
 (defeffect ::open-file [{:keys [fname]}]
